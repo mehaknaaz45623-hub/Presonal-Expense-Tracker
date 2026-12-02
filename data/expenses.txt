@@ -1,0 +1,5 @@
+02-12-2026,Food,Lunch,100
+02-12-2026,Travel,Bus,40
+02-12-2026,Shopping,Notebook,80
+02-12-2026,Food,Dinner,150
+02-12-2026,Food,Snacks,50

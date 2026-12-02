@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expense Tracker Pro</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f4fb;color:#292640;font-family:Arial,sans-serif}
+.layout{display:flex;min-height:100vh}
+aside{width:220px;background:#292344;color:white;padding:28px 18px}
+aside h2{color:#c7b5ff;margin-bottom:35px}
+aside a{display:block;color:#eee;text-decoration:none;padding:14px 12px;border-radius:9px;margin:8px 0}
+aside a:first-of-type,aside a:hover{background:#514477}
+main{flex:1;padding:30px;min-width:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:25px}
+header p{color:#888}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:22px}
+.card,.panel{background:white;padding:22px;border-radius:15px;box-shadow:0 3px 14px #29234410}
+.card p{color:#888;margin:0}
+.card h2{color:#7255d6;margin:12px 0 0}
+.content{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
+.panel{margin-bottom:18px}
+h3{margin-top:0}
+input,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin:8px 0 14px}
+button{background:#7358d7;color:white;border:0;padding:12px 18px;border-radius:8px;cursor:pointer}
+button:hover{background:#5238b2}
+.transaction{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #eee;padding:13px 0}
+.transaction small{display:block;color:#999;margin-top:5px}
+.delete{background:#e45c78;padding:7px 10px}
+.bar{height:10px;background:#eee;border-radius:10px;margin:8px 0 17px;overflow:hidden}
+.fill{height:100%;background:#8b70e9;border-radius:10px}
+.chart{height:190px;display:flex;align-items:end;justify-content:space-around;gap:10px;padding-top:20px}
+.chart-item{flex:1;text-align:center;min-width:0}
+.chart-bar{background:#9079e8;border-radius:7px 7px 0 0;min-height:3px;width:100%}
+.chart-item small{font-size:11px;color:#888}
+.budget-value{font-size:25px;color:#7358d7;font-weight:bold}
+.muted{color:#888;font-size:13px}
+@media(max-width:800px){
+ .layout{display:block}
+ aside{width:100%;padding:12px}
+ aside h2{margin:8px}
+ aside a{display:inline-block;padding:9px}
+ main{padding:15px}
+ .content{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<aside>
+<h2>💜 Expense Pro</h2>
+<a href="#overview">🏠 Dashboard</a>
+<a href="#transactions">🧾 Transactions</a>
+<a href="#analytics">📊 Analytics</a>
+<a href="#budget">🎯 Budget</a>
+</aside>
+
+<main>
+<header>
+<div>
+<h1>Dashboard Overview</h1>
+<p>Manage your money. Track your future.</p>
+</div>
+<strong>Personal Finance</strong>
+</header>
+
+<div class="cards" id="overview">
+<div class="card"><p>Total Expenses</p><h2 id="total">₹0</h2></div>
+<div class="card"><p>Transactions</p><h2 id="count">0</h2></div>
+<div class="card"><p>Average Expense</p><h2 id="average">₹0</h2></div>
+<div class="card"><p>Monthly Budget Left</p><h2 id="remaining">₹0</h2></div>
+</div>
+
+<div class="content">
+<div>
+<section class="panel">
+<h3>➕ Add New Expense</h3>
+<form id="form">
+<label>Date</label>
+<input type="date" id="date" required>
+<label>Category</label>
+<select id="category">
+<option>Food</option><option>Travel</option>
+<option>Shopping</option><option>Education</option>
+<option>Medical</option><option>Other</option>
+</select>
+<label>Description</label>
+<input id="description" placeholder="Expense description" required>
+<label>Amount (₹)</label>
+<input id="amount" type="number" min="0.01" step="0.01" required>
+<button>Add Expense</button>
+</form>
+</section>
+
+<section class="panel" id="budget">
+<h3>🎯 Monthly Budget</h3>
+<p class="muted">Set your spending limit</p>
+<input id="budgetInput" type="number" min="1" placeholder="Enter budget in ₹">
+<button onclick="setBudget()">Save Budget</button>
+<p class="budget-value" id="budgetText">₹2000</p>
+<div class="bar"><div class="fill" id="budgetBar"></div></div>
+<p class="muted" id="budgetInfo"></p>
+</section>
+
+<section class="panel" id="analytics">
+<h3>📊 Category Breakdown</h3>
+<div id="categories"></div>
+</section>
+</div>
+
+<div>
+<section class="panel">
+<h3>📈 Monthly Spending</h3>
+<div class="chart" id="chart"></div>
+<p class="muted">Spending over the last six months</p>
+</section>
+
+<section class="panel" id="transactions">
+<h3>🧾 Recent Transactions</h3>
+<input id="search" placeholder="Search transactions...">
+<div id="list"></div>
+</section>
+</div>
+</div>
+</main>
+</div>
+
+<script>
+let expenses=JSON.parse(localStorage.getItem("myExpenses"))||[];
+let budget=Number(localStorage.getItem("myBudget"))||2000;
+
+const money=n=>"₹"+n.toFixed(2);
+const today=new Date();
+
+function monthKey(d){return d.slice(0,7)}
+function currentMonth(e){return monthKey(e.date)===monthKey(today.toLocaleDateString("en-CA"))}
+
+function setBudget(){
+ const n=Number(document.getElementById("budgetInput").value);
+ if(n>0 && Number.isFinite(n)){
+  budget=n;
+  localStorage.setItem("myBudget",budget);
+  render();
+ }
+}
+
+function removeExpense(i){
+ if(confirm("Delete this expense?")){
+  expenses.splice(i,1);
+  localStorage.setItem("myExpenses",JSON.stringify(expenses));
+  render();
+ }
+}
+
+function render(){
+ const total=expenses.reduce((s,e)=>s+e.amount,0);
+ const monthly=expenses.filter(currentMonth);
+ const spent=monthly.reduce((s,e)=>s+e.amount,0);
+
+ document.getElementById("total").textContent=money(total);
+ document.getElementById("count").textContent=expenses.length;
+ document.getElementById("average").textContent=money(expenses.length?total/expenses.length:0);
+ document.getElementById("remaining").textContent=money(budget-spent);
+ document.getElementById("budgetText").textContent=money(budget);
+ document.getElementById("budgetBar").style.width=Math.min(spent/budget*100,100)+"%";
+ document.getElementById("budgetInfo").textContent=
+  money(spent)+" spent this month out of "+money(budget);
+
+ let cats={};
+ monthly.forEach(e=>cats[e.category]=(cats[e.category]||0)+e.amount);
+ document.getElementById("categories").innerHTML=
+  Object.entries(cats).map(([name,value])=>`
+  <p>${name} — ${money(value)}</p>
+  <div class="bar"><div class="fill" style="width:${spent?value/spent*100:0}%"></div></div>
+  `).join("")||"No expenses this month.";
+
+ const months=[];
+ for(let i=5;i>=0;i--){
+  const d=new Date(today.getFullYear(),today.getMonth()-i,1);
+  const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+  months.push({key,label:d.toLocaleString("en",{month:"short"}),value:expenses.filter(e=>monthKey(e.date)===key).reduce((s,e)=>s+e.amount,0)});
+ }
+ const max=Math.max(1,...months.map(m=>m.value));
+ document.getElementById("chart").innerHTML=months.map(m=>`
+ <div class="chart-item">
+ <div class="chart-bar" style="height:${Math.max(3,m.value/max*130)}px"></div>
+ <small>${m.label}</small>
+ </div>`).join("");
+
+ showList();
+}
+
+function showList(){
+ const q=document.getElementById("search").value.toLowerCase();
+ const filtered=expenses.map((e,i)=>({...e,index:i})).filter(e=>(e.description+" "+e.category).toLowerCase().includes(q)).reverse();
+ document.getElementById("list").innerHTML=filtered.map(e=>`
+ <div class="transaction">
+ <div><strong>${e.description}</strong><small>${e.category} | ${e.date}</small></div>
+ <strong>${money(e.amount)}</strong>
+ <button class="delete" onclick="removeExpense(${e.index})">×</button>
+ </div>`).join("")||"No transactions found.";
+}
+
+document.getElementById("form").addEventListener("submit",function(ev){
+ ev.preventDefault();
+ const amount=Number(document.getElementById("amount").value);
+ if(!Number.isFinite(amount)||amount<=0)return;
+ expenses.push({
+ date:document.getElementById("date").value,
+ category:document.getElementById("category").value,
+ description:document.getElementById("description").value,
+ amount
+ });
+ localStorage.setItem("myExpenses",JSON.stringify(expenses));
+ this.reset();
+ document.getElementById("date").value=today.toLocaleDateString("en-CA");
+ render();
+});
+
+document.getElementById("search").addEventListener("input",showList);
+document.getElementById("date").value=today.toLocaleDateString("en-CA");
+document.getElementById("budgetInput").value=budget;
+render();
+</script>
+</body>
+</html>
